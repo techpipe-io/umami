@@ -12,14 +12,32 @@ on:
       - Dockerfile
       - Dockerfile.sqlite
   workflow_dispatch:
+    inputs:
+      umami_version:
+        description: Umami image tag
+        type: string
+      node_version:
+        description: Node.js 22 for Umami and SQLite (22.x or 22.x.y)
+        type: string
+      node_24_version:
+        description: Node.js 24 for SQLite (24.x or 24.x.y)
+        type: string
+      node_26_version:
+        description: Node.js 26 for SQLite (26.x or 26.x.y)
+        type: string
+      sqlite_base:
+        description: SQLite fork image including tag or digest
+        type: string
 
 permissions:
   contents: read
 
 env:
-  UMAMI_VERSION: '3.5.0'
-  NODE_VERSION: '22.23.5'
-  SQLITE_BASE: 'ghcr.io/maxime-j/umami-sqlite:latest'
+  UMAMI_VERSION: ${{ inputs.umami_version || vars.UMAMI_VERSION || '3.5.1' }}
+  NODE_VERSION: ${{ inputs.node_version || vars.NODE_VERSION || '22.24' }}
+  NODE_24_VERSION: ${{ inputs.node_24_version || vars.NODE_24_VERSION || '24.24.0' }}
+  NODE_26_VERSION: ${{ inputs.node_26_version || vars.NODE_26_VERSION || '26.15.1' }}
+  SQLITE_BASE: ${{ inputs.sqlite_base || vars.SQLITE_BASE || 'ghcr.io/maxime-j/umami-sqlite:latest' }}
 
 concurrency:
   group: patched-umami-${{ github.ref }}
@@ -56,6 +74,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           load: true
           push: false
+          pull: true
           tags: umami:ci-${{ matrix.suffix }}
           build-args: |
             UMAMI_VERSION=${{ env.UMAMI_VERSION }}
@@ -72,7 +91,7 @@ jobs:
           runtime_uid="$(docker run --rm --entrypoint id "$TEST_IMAGE" -u)"
           actual_arch="$(docker image inspect "$TEST_IMAGE" --format '{{.Architecture}}')"
 
-          test "$node_version" = "v${NODE_VERSION}"
+          [[ "$node_version" == "v${NODE_VERSION}" || "${node_version%.*}" == "v${NODE_VERSION}" ]]
           test "$runtime_uid" = '1001'
           test "$actual_arch" = "$EXPECTED_ARCH"
 
@@ -177,11 +196,15 @@ jobs:
           esac
           upstream_node="$(docker run --rm --entrypoint node "$SQLITE_BASE" --version)"
           case "$upstream_node" in
-            v22.*) patched_version=22.23.5 ;;
-            v24.*) patched_version=24.22.3 ;;
-            v26.*) patched_version=26.13.1 ;;
+            v22.*) patched_version="$NODE_VERSION" ;;
+            v24.*) patched_version="$NODE_24_VERSION" ;;
+            v26.*) patched_version="$NODE_26_VERSION" ;;
             *) echo "SQLite upstream uses unsupported Node.js version: $upstream_node" >&2; exit 1 ;;
           esac
+          [[ "v${patched_version%%.*}" == "${upstream_node%%.*}" ]] || {
+            echo "Node.js $patched_version must match the SQLite upstream major ($upstream_node)" >&2
+            exit 1
+          }
           upstream_uid="$(docker run --rm --entrypoint id "$SQLITE_BASE" -u)"
           upstream_user="$(docker image inspect "$SQLITE_BASE" --format '{{.Config.User}}')"
           [[ -n "$upstream_user" ]] || upstream_user=root
@@ -246,7 +269,7 @@ jobs:
           actual_arch="$(docker image inspect "$TEST_IMAGE" --format '{{.Architecture}}')"
           actual_user="$(docker image inspect "$TEST_IMAGE" --format '{{.Config.User}}')"
           test "$actual_user" = "$EXPECTED_USER"
-          test "$node_version" = "v${SQLITE_NODE_VERSION}"
+          [[ "$node_version" == "v${SQLITE_NODE_VERSION}" || "${node_version%.*}" == "v${SQLITE_NODE_VERSION}" ]]
           test "$runtime_uid" = "$EXPECTED_UID"
           test "$actual_arch" = "$EXPECTED_ARCH"
           printf 'Verified %s: Node.js %s, UID %s, arch %s\n' \
@@ -345,5 +368,5 @@ jobs:
             echo
             echo "- Image: \`${IMAGE_NAME}:node${SQLITE_NODE_VERSION}\`"
             echo "- Digest: \`${DIGEST}\`"
-            echo '- Source: `ghcr.io/maxime-j/umami-sqlite:latest` (Umami SQLite fork, not upstream 3.5.0)'
+            echo "- Source: \`${SQLITE_BASE}\` (Umami SQLite fork)"
           } >> "$GITHUB_STEP_SUMMARY"
