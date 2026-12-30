@@ -1,5 +1,5 @@
-ARG NODE_VERSION=22.23.5
-ARG UMAMI_VERSION=3.5.0
+ARG NODE_VERSION=22.24
+ARG UMAMI_VERSION=3.5.1
 
 FROM node:${NODE_VERSION}-alpine AS patched-node
 
@@ -13,4 +13,5 @@ COPY --from=patched-node \
 
 ENV NODE_VERSION=${NODE_VERSION}
 
-RUN test "$(node --version)" = "v${NODE_VERSION}"
+RUN version="$(node --version)" \
+    && { test "$version" = "v${NODE_VERSION}" || test "${version%.*}" = "v${NODE_VERSION}"; }
