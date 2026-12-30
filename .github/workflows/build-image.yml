@@ -37,7 +37,7 @@ env:
   NODE_VERSION: ${{ inputs.node_version || vars.NODE_VERSION || '22.24' }}
   NODE_24_VERSION: ${{ inputs.node_24_version || vars.NODE_24_VERSION || '24.24.0' }}
   NODE_26_VERSION: ${{ inputs.node_26_version || vars.NODE_26_VERSION || '26.15.1' }}
-  SQLITE_BASE: ${{ inputs.sqlite_base || vars.SQLITE_BASE || 'ghcr.io/maxime-j/umami-sqlite:latest' }}
+  SQLITE_BASE: ${{ inputs.sqlite_base || vars.SQLITE_BASE || 'ghcr.io/eikaramba/umami-sqlite:latest' }}
 
 concurrency:
   group: patched-umami-${{ github.ref }}
@@ -185,6 +185,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "Pulling SQLite base image: $SQLITE_BASE"
           docker pull "$SQLITE_BASE"
           source_ref="$(docker image inspect "$SQLITE_BASE" --format '{{index .RepoDigests 0}}')"
           test -n "$source_ref"
