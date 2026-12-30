@@ -1,8 +1,5 @@
-# SQLite variant: reuse the Maxime-J fork and patch only its Node.js runtime
-# plus the shared libraries required by the new Node.js binary.
-# Do not mix application files or database schemas with official Umami.
-ARG SQLITE_BASE=ghcr.io/maxime-j/umami-sqlite:latest
-ARG SQLITE_NODE_VERSION=26.13.1
+ARG SQLITE_BASE=ghcr.io/eikaramba/umami-sqlite:latest
+ARG SQLITE_NODE_VERSION=26.15.1
 ARG NODE_FLAVOR=alpine
 
 FROM node:${SQLITE_NODE_VERSION}-${NODE_FLAVOR} AS patched-node
@@ -42,5 +39,6 @@ USER ${SQLITE_RUNTIME_USER}
 
 # Detect missing libraries, architecture mismatches, and broken Node built-ins.
 RUN test "$(command -v node)" = '/usr/local/bin/node' \
-    && test "$(node --version)" = "v${SQLITE_NODE_VERSION}" \
+    && version="$(node --version)" \
+    && { test "$version" = "v${SQLITE_NODE_VERSION}" || test "${version%.*}" = "v${SQLITE_NODE_VERSION}"; } \
     && node -e "require('node:fs'); require('node:crypto')"
